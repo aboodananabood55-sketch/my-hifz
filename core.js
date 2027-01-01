@@ -1,6 +1,9 @@
 /* البيانات والحفظ. كل سجل مستند مستقل {id,k,s,...,u}. الأنواع: err خطأ، mk علامة قلم، free ملاحظة حرة، log تسميع، st خطوات الخطة.
    لا تغيّر أسماء الحقول: سجلات الحفظ القديمة تعتمد عليها. */
-const HIFZ={S:{},surah(o){Object.assign(this.S[o.n]=this.S[o.n]||{},o)},pages(n,p){(this.S[n]=this.S[n]||{}).pages=p},saadi(n,t){(this.S[n]=this.S[n]||{}).saadi=t}};
+const HIFZ={S:{},V:(document.currentScript.src.split('?')[1]||''),js(u){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=u+'?'+this.V;s.onload=ok;s.onerror=()=>{s.remove();no(Error(u))};document.head.append(s)})},
+ /* يحمّل ملفات السورة الثلاثة مرة واحدة. السور المتاحة وأسماؤها المشكولة في data/list.js */
+ load(n){const f='data/'+String(n).padStart(3,'0');this.L=this.L||{};return this.L[n]=this.L[n]||Promise.all([f+'.pages.js',f+'.js',f+'.saadi.js'].map(u=>this.js(u))).catch(e=>{delete this.L[n];throw e})},
+ surah(o){Object.assign(this.S[o.n]=this.S[o.n]||{},o)},pages(n,p){(this.S[n]=this.S[n]||{}).pages=p},saadi(n,t){(this.S[n]=this.S[n]||{}).saadi=t}};
 const Store={r:{},on:()=>{},st:'على هذا الجهاز',col:null,KEY:'hifz-v1',
  /* لكل حساب سجله على الجهاز: hifz-v1-{uid}. والمفتاح hifz-v1 وحده لمن لم يدخل. hifz-who آخر من دخل. */
  read(k){try{return JSON.parse(localStorage.getItem(k)||'{}')||{}}catch(e){return{}}},
