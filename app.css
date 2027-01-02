@@ -139,3 +139,4 @@ nav,[data-mode=test][data-tab=mushaf] nav,[data-mode=listen][data-tab=mushaf] na
 .tas{grid-template-columns:repeat(6,auto);justify-content:center}.tas button{padding-inline:14px}}
 @media(min-width:900px) and (max-height:600px){.segs button{min-height:44px;padding-block:2px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.mode button{padding-inline:6px;white-space:nowrap}@media(min-width:900px){#tools .pop{padding-inline:9px}}@media(max-width:420px){.mode button{padding-inline:7px}.segb{min-width:0}.lis p strong{font-size:14px;white-space:nowrap}}
