@@ -19,7 +19,7 @@ const Store={r:{},on:()=>{},st:'على هذا الجهاز',col:null,KEY:'hifz-v
  user:null,auth:null,db:null,ready:null,tm:null,un:null,
  FB:{apiKey:'AIzaSyCqIIGQLwMe50xNCxt5YaoRNwuE5hZz14c',authDomain:'obgyn-study.firebaseapp.com',projectId:'obgyn-study',storageBucket:'obgyn-study.firebasestorage.app',messagingSenderId:'492267534275',appId:'1:492267534275:web:58b8e464d95ad4b77e2f76'},
  up(){if(!this.user)return;clearTimeout(this.tm);this.tm=setTimeout(()=>this.push(),900)},
- say(t){this.st=t;const e=document.getElementById('save');if(e)e.innerHTML='<b></b><small></small>',e.firstChild.textContent=this.user?(this.user.displayName||this.user.email||'حسابي').split(' ')[0]:'تسجيل الدخول',e.lastChild.textContent=t},
+ say(t){this.st=t;const e=document.getElementById('save');if(e)e.innerHTML='<b></b><small></small>',e.firstChild.textContent=this.user?(this.user.displayName||this.user.email||'حسابي').split(' ')[0]:'الدخول',e.lastChild.textContent=t,e.classList.toggle('warn',/لم يقبل|سيُحفظ/.test(t))},
  merge(L){let ch=false;for(const x of L)if(x&&x.id&&(!this.r[x.id]||(x.u||0)>(this.r[x.id].u||0))){this.r[x.id]={...x};ch=true}if(ch){this.keep();this.on()}return ch},
  doc(){return this.db.collection('users').doc(this.user.uid).collection('bank').doc('hifz')},
  async push(){const me=this.user;if(!me)return;try{let got=[];await this.db.runTransaction(async t=>{const d=this.doc(),s=await t.get(d);got=s.exists?JSON.parse(s.data().s||'[]'):[];const m=new Map(got.map(x=>[x.id,x]));let ch=!s.exists;for(const x of Object.values(this.r)){const y=m.get(x.id);if(!y||(x.u||0)>(y.u||0)){m.set(x.id,x);ch=true}}if(ch)t.set(d,{s:JSON.stringify([...m.values()]),u:Date.now()})});if(me!==this.user)return;this.merge(got);this.say('محفوظ في حسابك')}
