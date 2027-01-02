@@ -6,14 +6,19 @@ const day=t=>{try{return new Date(t).toLocaleDateString('ar-JO',{day:'numeric',m
 const TY={forget:'نسيت',swap:'بدّلت كلمة',sim:'متشابه',har:'حركة',let:'حرف',add:'زدت شيئًا',stop:'وقف',taj:'تجويد',oth:'غير ذلك'};
 const MARK={'\u064e':'فتحة','\u064f':'ضمة','\u0650':'كسرة','\u0651':'شدة','\u06e1':'سكون','\u0652':'ألف لا تُنطق','\u064b':'تنوين فتح','\u0657':'تنوين فتح','\u064c':'تنوين ضم','\u065e':'تنوين ضم','\u064d':'تنوين كسر','\u0656':'تنوين كسر','\u0670':'ألف خنجرية','\u0653':'مد','\u06e5':'صلة بواو','\u06e6':'صلة بياء','\u06e2':'ميم صغيرة','\u06ed':'ميم صغيرة','\u0654':'همزة'};
 const PEN={r:'أحمر',b:'أزرق',g:'أخضر',p:'رصاص'},segOf=v=>v?S.segs.findIndex(g=>v>=g.a&&v<=g.b):-9;
+/* ---------- المصحف المفتوح ----------
+   U.bk رقم الصفحة اليمنى (الفردية) من الصفحتين المعروضتين، واليسرى U.bk+1. الصفحة المقابلة قد تكون من سورة أخرى، فتُحمَّل صفحاتها (HIFZ.pageOf). */
+const sprd=p=>p%2?p:p-1;
+const facing=n=>Promise.all([...new Set(HIFZ.S[n].pages.map(p=>p.p%2?p.p+1:p.p-1))].map(p=>{const s=HIFZ.pageOf[p]?.[0];return!s||HIFZ.S[s]?.pages?0:HIFZ.js('data/'+String(s).padStart(3,'0')+'.pages.js').catch(()=>{})}));
+function pageAt(p){const o=S.pages.find(x=>x.p===p);if(o)return o;const s=HIFZ.pageOf[p]?.[0],q=s&&HIFZ.S[s]?.pages?.find(x=>x.p===p);return q&&{...q,own:s,lines:q.lines.map(l=>Array.isArray(l)?l.map(x=>x.s?x:{...x,s}):l)}}
 /* السورة المفتوحة */
 /* سطر الصفحة: {h} اسم سورة، أو {b} بسملة، أو كلمات. والكلمة التي فيها s من سورة مجاورة في الصفحة نفسها. */
 const wordsOf=p=>p.lines.flatMap(l=>Array.isArray(l)?l:[]);
 function use(n){N=n;S=HIFZ.S[N];T={};W=[];for(const p of S.pages)for(const x of wordsOf(p))if(x.w){T[(x.s?x.s+'.':'')+x.v+'.'+x.w]=x.t;if(!x.s)W.push(x)}}
 /* بيانات السورة تُحمَّل عند فتحها فقط */
 let turnId=0;
-function turn(n,then){if(!HIFZ.list[n])n=72;const id=++turnId;if(!S)$('#app').innerHTML='<p class="mu" style="padding:30px 0">جارٍ فتح السورة…</p>';
- return HIFZ.load(n).then(()=>{if(id!==turnId)return;const same=S&&N===n;U.n=n;if(!same){lisStop();if(U.mode==='listen'&&!HIFZ.audio[n])U.mode='read';U.seg=-1;shown.clear();lastW=null;sh=null;sel=null;use(n);sheet();draw();home()}then?.()}).catch(()=>{if(id!==turnId)return;toast('تعذّر فتح السورة. تحقق من الاتصال ثم أعد المحاولة.');if(S)draw();else $('#app').innerHTML='<p style="padding:30px 0"><button class="btn pri" data-re>أعد المحاولة</button></p>'})}
+function turn(n,then,bk){if(!HIFZ.list[n])n=72;const id=++turnId;if(!S)$('#app').innerHTML='<p class="mu" style="padding:30px 0">جارٍ فتح السورة…</p>';
+ return HIFZ.load(n).then(()=>facing(n)).then(()=>{if(id!==turnId)return;const same=S&&N===n,P=HIFZ.S[n].pages;U.n=n;if(!(bk&&P.some(p=>sprd(p.p)===bk))&&!(same&&then))bk=sprd(P[0].p);if(bk&&U.bk!==bk){U.bk=bk;if(same)draw()}if(!same){lisStop();if(U.mode==='listen'&&!HIFZ.audio[n])U.mode='read';U.seg=-1;shown.clear();lastW=null;sh=null;sel=null;use(n);sheet();draw();home()}then?.()}).catch(()=>{if(id!==turnId)return;toast('تعذّر فتح السورة. تحقق من الاتصال ثم أعد المحاولة.');if(S)draw();else $('#app').innerHTML='<p style="padding:30px 0"><button class="btn pri" data-re>أعد المحاولة</button></p>'})}
 const last=v=>W.filter(x=>x.v===v).length,rng=e=>{const o=[];for(let i=e.w;i<=(e.w2||e.w);i++)o.push(T[(e.s&&e.s!==N?e.s+'.':'')+e.v+'.'+i]||'');return o};
 /* الحرف مع كل ما فوقه وتحته */
 const letters=t=>t.replace(/[\u06d6-\u06db]/g,'').match(/[^\u064b-\u065f\u0670\u06d6-\u06ed][\u064b-\u065f\u0670\u06d6-\u06ed]*/g)||[];
@@ -34,13 +39,13 @@ function pageHTML(P){
    for(const m of at(M,x)){d+=m.sh==='o'?`<s class="mk all" style="--k:var(--p${m.c})"></s>`:`<u class="mk" style="--k:var(--p${m.c})"></u>`;if(m.num&&x.w===m.w)d+=`<em class="mk" style="--k:var(--p${m.c})">${ar(m.num)}</em>`}}
   return`<span class="${c.join(' ')}" ${end?'':`data-w="${k}" role="button" aria-label="${esc(x.t)}"`} style="${U.col&&s>=0?`--c:var(--s${s})`:''}"><i>${x.g}</i>${d}</span>`};
  const R=P.p%2,line=l=>l.h?`<div class="sn">${HIFZ.list[l.h]}</div>`:l.b?'<div class="bs">بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ</div>':`<div class="ln" style="font-family:P${P.p}">${l.map(word).join('')}</div>`;
- return`<section class="leaf ${R?'R':'L'} ${U.mg?'':'nomg'}" data-p="${P.p}"><style>@font-face{font-family:P${P.p};src:url(fonts/p${P.p}.woff2);font-display:block}</style>
- <div class="pg"><div class="pin"><div class="ptop"><span>الجزء ${ar(S.juz)}</span><span>سورة ${S.name}</span></div><div class="lines" style="--em:${Math.max(14.35,P.em+.11).toFixed(3)}">${P.lines.map(line).join('')}</div></div><div class="no"><b>${ar(P.p)}</b></div></div>
+ return`<section class="leaf ${R?'R':'L'} ${U.mg&&!tight?'':'nomg'}" data-p="${P.p}"><style>@font-face{font-family:P${P.p};src:url(fonts/p${P.p}.woff2);font-display:block}</style>
+ <div class="pg"><div class="pin"><div class="ptop"><span>الجزء ${ar(P.own?(P.own>=78?30:29):S.juz)}</span><span>سورة ${P.own?NM[P.own-1]:S.name}</span></div><div class="lines" style="--em:${Math.max(14.35,P.em+.11).toFixed(3)}">${P.lines.map(line).join('')}</div></div><div class="no"><b>${ar(P.p)}</b></div></div>
  <div class="mg" title="اضغط على سطر فارغ لتكتب ملاحظة"></div><div class="ft"></div><svg aria-hidden="true"></svg></section>`}
 const what=e=>e.m?MARK[e.m]:e.l>=0?'حرف':TY[e.t]||'خطأ';
 const noteHTML=e=>e.k==='free'?`<q>${esc(e.n)}</q>`:`<b>${redWord(e)}</b>${e.n?`<q>${esc(e.n)}</q>`:` <small>${what(e)}</small>`}${e.d&&e.d.length>1?` <small>×${ar(e.d.length)}</small>`:''}`;
 /* الملاحظات بجانب سطرها، وما لا يتسع ينزل أسفل الصفحة كما في الدفتر */
-const near=leaf=>{const P=S.pages.find(p=>p.p===+leaf.dataset.p);return[...new Set(wordsOf(P).map(x=>x.s||N))].flatMap(s=>Store.all('err',s))};
+const near=leaf=>{const P=pageAt(+leaf.dataset.p);return[...new Set(wordsOf(P).map(x=>x.s||N))].flatMap(s=>Store.all('err',s))};
 function margins(){$$('.leaf').forEach(leaf=>{const p=+leaf.dataset.p,mg=$('.mg',leaf),ft=$('.ft',leaf),svg=$('svg',leaf);mg.innerHTML=ft.innerHTML=svg.innerHTML='';if(!U.mg)return;
  const B=leaf.getBoundingClientRect(),mb=mg.getBoundingClientRect(),L=[];
  if(U.er&&U.mode!=='test')for(const e of near(leaf)){if(U.seg>=0&&(e.s!==N||!inSeg(e,U.seg)))continue;const w=$(`[data-w="${e.s===N?'':e.s+'.'}${e.v}.${e.w}"]`,leaf);if(w){const r=w.getBoundingClientRect();L.push({e,w:r,y:r.top+r.height*.25-mb.top,x:r.left})}}
@@ -57,15 +62,22 @@ const sizeHTML=()=>`<div class="size"><button data-z="0" class="${U.zf===1?'on':
 const tools=()=>`<button class="pop segb" data-pop="seg" aria-haspopup="dialog"><i style="--c:${U.seg<0?'var(--ln)':`var(--s${U.seg})`}"></i><span>${U.seg<0?'السورة كلها':S.segs[U.seg].t}</span></button>
  <div class="seg mode"><button data-mode="read" class="${U.mode==='read'?'on':''}">قراءة</button><button data-mode="test" class="${U.mode==='test'?'on':''}">تسميع</button>${HIFZ.audio[N]?`<button data-mode="listen" class="${U.mode==='listen'?'on':''}">استماع</button>`:''}</div>
  <button class="pop" data-pop="view" aria-haspopup="dialog">العرض</button>
- <div class="wide"><h3>المقاطع</h3>${segList()}<h3>حجم الصفحة</h3>${sizeHTML()}</div>`;
-/* الصفحتان المتقابلتان في المصحف (الفردية يمينًا والزوجية يسارًا) تُعرضان معًا إذا اتسعت الشاشة */
-let two=false;
-const pagesNow=()=>S.pages.filter(p=>U.seg<0||wordsOf(p).some(x=>!x.s&&segOf(x.v)===U.seg));
-const room=()=>{const B=$('#pages');return[B.offsetWidth-16,B.offsetHeight-12]};
-const wantTwo=()=>{const P=pagesNow().map(p=>p.p),[w,h]=room();return w>h*1.15&&P.some(p=>p%2&&P.includes(p+1))};
-function spreads(){const o=[];for(const p of pagesNow()){const z=o.at(-1);if(two&&z&&z.length===1&&z[0].p%2&&p.p===z[0].p+1)z.push(p);else o.push([p])}return o.map(x=>`<div class="sp">${x.map(pageHTML).join('')}</div>`).join('')}
+ <div class="wide"><h3>المقاطع</h3>${segList()}<h3>طريقة العرض</h3>${layHTML()}<h3>حجم الصفحة</h3>${sizeHTML()}</div>`;
+/* طريقة العرض U.vw: book صفحتان متقابلتان كالمصحف المفتوح، one صفحة بعد صفحة. وإن لم يختر فالشاشة العريضة book. */
+let two=false,tight=false;
+const book=()=>U.vw?U.vw==='book':innerWidth>=900&&innerWidth>innerHeight*1.15;
+const layHTML=()=>`<div class="lay"><button data-vw="book" class="${book()?'on':''}" aria-pressed="${book()}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M3 5h18v14H3z"/></svg>صفحتان متقابلتان</button><button data-vw="one" class="${book()?'':'on'}" aria-pressed="${!book()}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v18H7z"/></svg>صفحة صفحة</button></div>`;
+const room=()=>{const B=$('#pages');return[B.offsetWidth-(two&&innerWidth>=900?120:16),B.offsetHeight-12]};
+function spreads(){if(two)return`<div class="sp">${[U.bk,U.bk+1].map(p=>{const P=pageAt(p);return P?pageHTML(P):`<div class="nop"><p>الصفحة ${ar(p)}</p><p>${p<562?'من الجزء ٢٨، وليست على الموقع بعد.':'لم تُحمَّل. تحقق من الاتصال.'}</p></div>`}).join('')}</div>`;
+ return S.pages.filter(p=>U.seg<0||wordsOf(p).some(x=>!x.s&&segOf(x.v)===U.seg)).map(p=>`<div class="sp">${pageHTML(p)}</div>`).join('')}
+/* يقلب إلى الصفحتين التاليتين أو السابقتين، وينتقل إلى السورة التي فيهما إذا خرج من السورة المفتوحة */
+const canFlip=d=>!!(HIFZ.pageOf[U.bk+2*d]||HIFZ.pageOf[U.bk+2*d+1]);
+function flip(d){if(!canFlip(d))return;const b=U.bk+2*d,go=()=>{$('.zw')?.classList.add(d>0?'nx':'pv')};if(S.pages.some(p=>sprd(p.p)===b)){U.bk=b;draw();home();go()}else{const o=HIFZ.pageOf[d>0?b:b+1]||HIFZ.pageOf[d>0?b+1:b];turn(d>0?o[0]:o[1],go,b)}}
+/* يفتح الصفحتين اللتين فيهما الكلمة إن لم تكونا معروضتين */
+function bring(v,w=1){if(!two)return;const p=S.pages.find(p=>wordsOf(p).some(x=>!x.s&&x.v===v&&x.w===w));if(p&&sprd(p.p)!==U.bk){U.bk=sprd(p.p);draw()}}
+const flipBar=()=>`<div class="flip"><button data-fl="-1" aria-label="الصفحتان السابقتان" ${canFlip(-1)?'':'disabled'}><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><span>${ar(U.bk)} – ${ar(U.bk+1)}</span><button data-fl="1" aria-label="الصفحتان التاليتان" ${canFlip(1)?'':'disabled'}><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button></div>`;
 function mushaf(){
- return`<div id="pages" class="${U.er?'':'hide-er'} ${U.mk?'':'hide-mk'}"><div class="zw"></div></div><button id="zb" data-z="0" hidden>الصفحة كاملة</button>
+ return`<div id="pages" class="${two?'book':''} ${U.er?'':'hide-er'} ${U.mk?'':'hide-mk'}"><div class="zw"></div></div><button id="zb" data-z="0" hidden>الصفحة كاملة</button>${two?flipBar():''}
  ${U.mode==='test'?`<div class="tas"><button data-rv="w">الكلمة التالية</button><button data-rv="a">الآية كلها</button><button data-rv="e">أخطأتُ هنا</button><button class="g" data-rv="f">${U.first?'أخفِ أول كلمة':'أظهر أول كلمة'}</button><button class="g" data-rv="0">من البداية</button><button class="g" data-log="${U.seg}">سجّل التسميع</button></div>`:U.mode==='listen'?lisBar():''}`}
 /* ---------- الاستماع ----------
    ملف لكل آية: HIFZ.reciter.url + السورة والآية. السور التي لها صوت في HIFZ.audio (data/list.js). يبدأ وينتهي مع المقطع المختار. */
@@ -75,7 +87,7 @@ const src=(s,v)=>HIFZ.reciter.url+String(s).padStart(3,'0')+String(v).padStart(3
 const lisSay=()=>L.bs?'البسملة':L.v?'الآية '+ar(L.v):'اضغط على أي آية لتبدأ منها';
 const repT=()=>{const r=REP[U.rep]??1;return r===0?'تكرار مستمر':r===1?'بلا تكرار':`كل آية ${ar(r)} مرات`};
 const lisBar=()=>`<div class="lis"><p><strong>${HIFZ.reciter.name}</strong><span id="ls">${lisSay()}</span></p><div><button data-ls="-1" aria-label="الآية السابقة"><svg viewBox="0 0 24 24"><path d="M6 6l9 6-9 6zM18 6v12"/></svg></button><button class="pl" data-ls="p" aria-label="${L.on?'إيقاف مؤقت':'تشغيل'}"><svg viewBox="0 0 24 24"><path d="${L.on?'M8 5v14M16 5v14':'M7 5l12 7-12 7z'}"/></svg></button><button data-ls="1" aria-label="الآية التالية"><svg viewBox="0 0 24 24"><path d="M18 6l-9 6 9 6zM6 6v12"/></svg></button></div><button class="rp" data-ls="r">${repT()}</button></div>`;
-function lisUI(go){$$('.w.now').forEach(w=>w.classList.remove('now'));const b=$('.lis');if(!b)return;b.outerHTML=lisBar();if(!L.v||L.bs)return;const w=$$('.w[data-w]').filter(w=>w.dataset.w.startsWith(L.v+'.')&&w.dataset.w.split('.').length===2);w.forEach(x=>x.classList.add('now'));
+function lisUI(go){if(go&&L.v&&!L.bs)bring(L.v);$$('.w.now').forEach(w=>w.classList.remove('now'));const b=$('.lis');if(!b)return;b.outerHTML=lisBar();if(!L.v||L.bs)return;const w=$$('.w[data-w]').filter(w=>w.dataset.w.startsWith(L.v+'.')&&w.dataset.w.split('.').length===2);w.forEach(x=>x.classList.add('now'));
  if(go&&w[0]){const r=w[0].getBoundingClientRect(),v=$('#pages').getBoundingClientRect();if(r.bottom>v.bottom-8||r.top<v.top)U.zf<=1&&w[0].closest('.sp').offsetHeight<=v.height+2?w[0].closest('.sp').scrollIntoView({block:'start'}):w[0].scrollIntoView({block:'center',inline:'center'})}}
 function lisStop(){L.a?.pause();L.a=L.nx=null;L.v=0;L.i=0;L.on=L.bs=false}
 function lisPlay(v,bs){L.a?.pause();L.v=v;L.bs=!!bs;L.on=true;const u=bs?src(1,1):src(N,v),a=L.a=L.nx?.src===u?L.nx:new Audio(u);a.currentTime=0;
@@ -88,7 +100,7 @@ const lisFrom=v=>{L.i=0;lisPlay(v,v===1&&L.v!==1)};
    U.zf مضاعف للعرض الذي تظهر به الصفحة كاملة على الشاشة (base). ١ = الصفحة كاملة، وهو الأصل. */
 const ZMIN=.5,ZMAX=6;let base=300,full=300;
 function size(w){const B=$('#pages');B.style.setProperty('--w',w.toFixed(1)+'px');B.style.setProperty('--z',(w/(innerWidth<=620?352:760)).toFixed(3))}
-function measure(){const B=$('#pages'),[W,H]=room();B.style.setProperty('--vh',B.offsetHeight+'px');full=W/(two?2:1);let w=full;for(let i=0;i<5;i++){size(w);const h=Math.max(...$$('.pg',B).map(x=>x.offsetHeight))+(U.mg?46:10);w=Math.min(full,w*H/h)}base=Math.max(w,Math.min(full,240))}
+function measure(){const B=$('#pages'),[W,H]=room();B.style.setProperty('--vh',B.offsetHeight+'px');full=W/(two?2:1);let w=full;for(let i=0;i<5;i++){size(w);const h=Math.max(...$$('.pg',B).map(x=>x.offsetHeight))+(U.mg&&!tight?46:10);w=Math.min(full,w*H/h)}base=Math.max(w,Math.min(full,two?170:240))}
 function fit(){const B=$('#pages');if(!B)return;size(base*U.zf);B.classList.toggle('snap',U.zf<=1);$('#zb').hidden=U.zf<=1;$$('.zp').forEach(e=>e.textContent=pct());$$('.size [data-z="0"]').forEach(e=>e.classList.toggle('on',U.zf===1))}
 /* يبقى ما تحت الإصبع أو المؤشر في مكانه: من (px,py) قبل التغيير إلى (x,y) بعده */
 function zoom(z,x,y,px=x,py=y){const B=$('#pages');if(!B)return;
@@ -99,6 +111,7 @@ function pinch(B){let g=null,f=0;const at=t=>({d:Math.hypot(t[0].clientX-t[1].cl
  B.addEventListener('touchstart',e=>{if(e.touches.length===2){e.preventDefault();g={...at(e.touches),z:U.zf};g.d0=g.d}},{passive:false});
  B.addEventListener('touchmove',e=>{if(!g||e.touches.length<2)return;e.preventDefault();const n=at(e.touches);if(f)return;f=requestAnimationFrame(()=>{f=0;if(!g)return;zoom(g.z*n.d/g.d0,n.x,n.y,g.x,g.y);g.x=n.x;g.y=n.y})},{passive:false});
  const end=e=>{if(g&&e.touches.length<2){g=null;if(Math.abs(U.zf-1)<.06)zoom(1,innerWidth/2,innerHeight/2);zoomEnd()}};B.addEventListener('touchend',end);B.addEventListener('touchcancel',end);
+ let q=null;B.addEventListener('touchstart',e=>{q=e.touches.length===1&&two&&U.zf<=1?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null},{passive:true});B.addEventListener('touchend',e=>{if(!q)return;const t=e.changedTouches[0],x=t.clientX-q.x,y=t.clientY-q.y;q=null;if(Math.abs(x)>50&&Math.abs(x)>2*Math.abs(y))flip(x>0?1:-1)});
  let wt;B.addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();zoom(U.zf*Math.exp(-Math.max(-60,Math.min(60,e.deltaY))*.004),e.clientX,e.clientY);clearTimeout(wt);wt=setTimeout(zoomEnd,150)},{passive:false})}
 /* إلى أول الصفحات */
 const home=()=>{$('#app').scrollTop=0;const B=$('#pages');if(B){B.scrollTop=0;B.scrollLeft=0}};
@@ -165,27 +178,27 @@ function sheet(){const o=$('#over');if(!sh){o.innerHTML='';return}let H='';
  if(sh.kind==='pick'){const G=[['الجزء ٢٩',67,77],['الجزء ٣٠',78,114],['سور أخرى',1,66]],A=Object.keys(HIFZ.list).map(Number);
   H='<h2>اختر السورة</h2>'+G.map(([t,a,b])=>{const L=A.filter(n=>n>=a&&n<=b);return L.length?`<h3>${t}</h3><div class="sur pk">${L.map(n=>`<button data-su="${n}" class="${n===N?'on':''}" ${n===N?'aria-current="true"':''}>${NM[n-1]}</button>`).join('')}</div>`:''}).join('')}
  if(sh.kind==='seg')H='<h2>اختر المقطع</h2>'+segList();
- if(sh.kind==='view')H=`<h2>العرض</h2><h3>حجم الصفحة</h3>${sizeHTML()}<h3>ما يظهر على الصفحة</h3><div class="tgs">${[['col','الألوان','لون خفيف لكل مقطع'],['er','الأخطاء','ما سجّلته من أخطاء'],['mk','الأقلام','علاماتك بالقلم'],['sim','المتشابه','خط منقّط تحت المتشابه'],['mg','الحاشية','الملاحظات بجانب الصفحة']].map(([k,t,n])=>`<button role="switch" aria-checked="${!!U[k]}" data-tg="${k}"><span>${t}<small>${n}</small></span><i></i></button>`).join('')}</div>
+ if(sh.kind==='view')H=`<h2>العرض</h2><h3>طريقة العرض</h3>${layHTML()}<h3>حجم الصفحة</h3>${sizeHTML()}<h3>ما يظهر على الصفحة</h3><div class="tgs">${[['col','الألوان','لون خفيف لكل مقطع'],['er','الأخطاء','ما سجّلته من أخطاء'],['mk','الأقلام','علاماتك بالقلم'],['sim','المتشابه','خط منقّط تحت المتشابه'],['mg','الحاشية','الملاحظات بجانب الصفحة']].map(([k,t,n])=>`<button role="switch" aria-checked="${!!U[k]}" data-tg="${k}"><span>${t}<small>${n}</small></span><i></i></button>`).join('')}</div>
   <h3>كيف تستعمله</h3><p class="mu">اضغط على أي كلمة لتسجّل خطأ أو تضع علامة بالقلم. واضغط على سطر فارغ في الحاشية لتكتب ملاحظة. وكبّر الصفحة بإصبعين، أو بزر التحكم مع عجلة الفأرة.</p>`;
  if(sh.kind==='shk')H=`<h2>الموعد القادم</h2><label for="sd">التاريخ</label><input id="sd" type="date" value="${esc(sh.date)}"><label for="ss">السورة</label><select id="ss">${NM.map((n,i)=>`<option value="${i+1}" ${sh.next===i+1?'selected':''}>${ar(i+1)}. ${n}</option>`).join('')}</select><div class="row" style="margin-top:14px"><button class="btn pri" data-shs>احفظ</button></div>`;
  const y=$('.sheet')?.scrollTop||0;o.innerHTML=`<div class="sheet" role="dialog" aria-label="تفاصيل"><button class="x" data-cl aria-label="إغلاق">×</button>${H}</div>`;$('.sheet').scrollTop=y}
 let tt;function toast(t,undo){$('.toast')?.remove();const d=document.createElement('div');d.className='toast';d.innerHTML=`<span>${t}</span>${undo?'<button>تراجع</button>':''}`;if(undo)$('button',d).onclick=()=>{undo();d.remove()};document.body.append(d);clearTimeout(tt);tt=setTimeout(()=>d.remove(),6000)}
 /* ---------- الرسم ---------- */
 function draw(){if(!S)return;const B0=$('#pages'),bx=B0&&[B0.scrollLeft,B0.scrollTop];document.body.dataset.tab=U.tab;$$('[data-tab]',$('nav')).forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===U.tab));document.body.dataset.mode=U.mode;$('#ttl').textContent='سورة '+S.name;$('#sub').textContent=`الأخطاء المفتوحة: ${ar(act().length)}${SH().next&&SH().date?`. الشيخ ${when(SH().date).split('،')[0]}: ${NM[SH().next-1]}`:''}`;
- $('#app').innerHTML={mushaf,story,plan,errors}[U.tab]();$('#tools').innerHTML=U.tab==='mushaf'?tools():'';$$('[data-mv]').forEach(b=>b.disabled=!HIFZ.list[N+ +b.dataset.mv]);if(U.tab==='mushaf'){const B=$('#pages');two=wantTwo();B.firstChild.innerHTML=spreads();measure();fit();pinch(B);if(bx){B.scrollLeft=bx[0];B.scrollTop=bx[1]}mark();margins();if(U.mode==='listen')lisUI()}keepU()}
+ two=book();tight=two&&innerWidth<900;$('#app').innerHTML={mushaf,story,plan,errors}[U.tab]();$('#tools').innerHTML=U.tab==='mushaf'?tools():'';$$('[data-mv]').forEach(b=>b.disabled=!HIFZ.list[N+ +b.dataset.mv]);if(U.tab==='mushaf'){const B=$('#pages');B.firstChild.innerHTML=spreads();measure();fit();pinch(B);if(bx){B.scrollLeft=bx[0];B.scrollTop=bx[1]}mark();margins();if(U.mode==='listen')lisUI()}keepU()}
 const mark=()=>{$$('.w.sel').forEach(w=>w.classList.remove('sel'));if(sh?.kind==='word')for(let i=sh.w;i<=(sh.w2||sh.w);i++)$(`[data-w="${sh.v}.${i}"]`)?.classList.add('sel')};
 const open=o=>{sh=o;$('#over').innerHTML='';sheet();if(U.tab==='mushaf'){mark();margins()}};
 const close=()=>{sh=null;sel=null;sheet();if(U.tab==='mushaf'){mark();margins()}};
 /* يفتح كلمة في السورة بعد الانتقال إليها */
-const at=(v,w)=>{sel=errs().find(x=>x.v===v&&w>=x.w&&w<=(x.w2||x.w))?.id||null;open(blank(v,w));$(`[data-w="${v}.${w}"]`)?.scrollIntoView({block:'center',inline:'center'})};
+const at=(v,w)=>{sel=errs().find(x=>x.v===v&&w>=x.w&&w<=(x.w2||x.w))?.id||null;bring(v,w);open(blank(v,w));$(`[data-w="${v}.${w}"]`)?.scrollIntoView({block:'center',inline:'center'})};
 const go=()=>W.filter(x=>U.seg<0||segOf(x.v)===U.seg).filter(x=>!(U.first&&x.w===1));
-const reveal=a=>{a.forEach(x=>shown.add(x.v+'.'+x.w));lastW=a.at(-1)||lastW;$$('.w.hid').forEach(w=>{if(shown.has(w.dataset.w))w.classList.remove('hid')});const w=lastW&&$(`[data-w="${lastW.v}.${lastW.w}"]`);if(w){const r=w.getBoundingClientRect(),v=$('#pages').getBoundingClientRect();if(r.bottom>v.bottom-8||r.top<v.top+4||r.left<v.left||r.right>v.right)U.zf<=1&&w.closest('.sp').offsetHeight<=v.height+2?w.closest('.sp').scrollIntoView({block:'start'}):w.scrollIntoView({block:'center',inline:'center'})}};
+const reveal=a=>{a.forEach(x=>shown.add(x.v+'.'+x.w));lastW=a.at(-1)||lastW;if(a.length)bring(lastW.v,lastW.w);$$('.w.hid').forEach(w=>{if(shown.has(w.dataset.w))w.classList.remove('hid')});const w=lastW&&$(`[data-w="${lastW.v}.${lastW.w}"]`);if(w){const r=w.getBoundingClientRect(),v=$('#pages').getBoundingClientRect();if(r.bottom>v.bottom-8||r.top<v.top+4||r.left<v.left||r.right>v.right)U.zf<=1&&w.closest('.sp').offsetHeight<=v.height+2?w.closest('.sp').scrollIntoView({block:'start'}):w.scrollIntoView({block:'center',inline:'center'})}};
 Store.on=()=>{if(!S)return;const a=document.activeElement;if(sh&&a&&/TEXTAREA|INPUT/.test(a.tagName)){if(U.tab==='mushaf')draw()}else{draw();if(sh)sheet()}};
 const grab=()=>{const n=$('#nn'),m=$('#num');if(n&&sh)sh.n=n.value;if(m&&sh)sh.num=m.value};
 document.addEventListener('input',grab);
 document.addEventListener('click',ev=>{const b=ev.target.closest('button,[data-w],.mg');if(!b)return;const d=b.dataset;
  if(d.tab){lisStop();U.tab=d.tab;close();history.replaceState(null,'','#'+d.tab);draw();home()}
- else if(d.seg){lisStop();U.seg=+d.seg;shown.clear();lastW=null;if(sh)close();draw();home()}
+ else if(d.seg){lisStop();U.seg=+d.seg;if(U.seg>=0){const v=S.segs[U.seg].a;U.bk=sprd(S.pages.find(p=>wordsOf(p).some(x=>!x.s&&x.v===v)).p)}else U.bk=sprd(S.pages[0].p);shown.clear();lastW=null;if(sh)close();draw();home()}
  else if(d.pop)open({kind:d.pop});
  else if(d.mv)turn(N+ +d.mv);
  else if(d.z!=null){const r=$('#pages').getBoundingClientRect(),z=+d.z;zoom(d.z==='w'?full/base:z?Math.round(U.zf*(z>0?1.2:1/1.2)*20)/20:1,(r.left+r.right)/2,(r.top+r.bottom)/2);if(d.z==='w'||!z){if(sh)close()}zoomEnd()}
@@ -193,7 +206,9 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button,[data-w
  else if(d.ls){const[x,z]=lisRange();if(d.ls==='r'){U.rep=((U.rep||0)+1)%REP.length;L.i=0;keepU();lisUI()}else if(d.ls==='p'){if(L.on){L.a?.pause();L.on=false;lisUI()}else if(L.a){L.on=true;L.a.play();lisUI()}else lisFrom(L.v>=x&&L.v<=z?L.v:x)}else{const v=L.v?Math.min(z,Math.max(x,L.v+ +d.ls)):x;L.i=0;lisPlay(v)}}
  else if(d.mode){lisStop();U.mode=d.mode;shown.clear();lastW=null;close();draw()}
  else if(d.tg){U[d.tg]=U[d.tg]?0:1;draw();if(sh)sheet()}
- else if(d.go||d.test){U.seg=+(d.go||d.test);U.tab='mushaf';U.mode=d.test?'test':'read';shown.clear();history.replaceState(null,'','#mushaf');draw();home()}
+ else if(d.fl)flip(+d.fl);
+ else if(d.vw){const p=two?S.pages.find(x=>sprd(x.p)===U.bk)?.p:+$$('.leaf').find(l=>l.getBoundingClientRect().bottom>$('#pages').getBoundingClientRect().top+80)?.dataset.p;U.vw=d.vw;U.zf=1;if(p)U.bk=sprd(p);if(sh)close();draw();home();if(!two&&p)$(`.leaf[data-p="${p}"]`)?.closest('.sp').scrollIntoView({block:'start'})}
+ else if(d.go||d.test){U.seg=+(d.go||d.test);{const v=S.segs[U.seg].a;U.bk=sprd(S.pages.find(p=>wordsOf(p).some(x=>!x.s&&x.v===v)).p)}U.tab='mushaf';U.mode=d.test?'test':'read';shown.clear();history.replaceState(null,'','#mushaf');draw();home()}
  else if(d.w&&U.mode==='listen'&&d.w.split('.').length===2){const v=+d.w.split('.')[0],[x,z]=lisRange();if(v>=x&&v<=z){L.i=0;lisPlay(v)}}
  else if(d.w){const q=d.w.split('.').map(Number),[v,w]=q.slice(-2);if(q.length>2){if(U.mode!=='test')turn(q[0],()=>at(v,w))}else if(b.classList.contains('hid')){const L=go(),i=L.findIndex(x=>x.v===v&&x.w===w);reveal(L.slice(0,i+1).filter(x=>!shown.has(x.v+'.'+x.w)))}else{const e=errs().find(x=>x.v===v&&w>=x.w&&w<=(x.w2||x.w));sel=e?.id||null;open(blank(v,w))}}
  else if(d.rv){const L=go(),r=L.filter(x=>!shown.has(x.v+'.'+x.w));if(d.rv==='w')reveal(r.slice(0,1));if(d.rv==='a'&&r[0])reveal(r.filter(x=>x.v===r[0].v));if(d.rv==='0'){shown.clear();lastW=null;draw()}if(d.rv==='f'){U.first=U.first?0:1;draw()}if(d.rv==='e'){if(lastW)open(blank(lastW.v,lastW.w));else toast('اكشف كلمة أولًا، ثم سجّل الخطأ عليها')}if(/[wa]/.test(d.rv)&&r.length&&!L.some(x=>!shown.has(x.v+'.'+x.w)))toast('وصلت إلى آخر المقطع. سجّل التسميع إذا انتهيت.')}
@@ -231,8 +246,8 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button,[data-w
  else if('gin'in d){if(!Store.auth)return toast('لحظة، ما زال التحميل جاريًا');Store.signIn().then(()=>{close();toast('سجّلت الدخول')}).catch(e=>toast({'auth/popup-blocked':'المتصفح حجب نافذة الدخول. اسمح بها ثم أعد المحاولة.','auth/network-request-failed':'لا يوجد اتصال.'}[e.code]||'لم يكتمل الدخول. جرّب من كروم أو سفاري.'))}
  else if('gout'in d){Store.push().finally(()=>Store.auth.signOut().then(()=>{close();toast('سجّلت الخروج.')}))}
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sh)close();if(!sh&&U.tab==='mushaf'&&U.mode==='test'&&!/INPUT|TEXTAREA|BUTTON/.test(e.target.tagName)&&(e.key===' '||e.key==='Enter')){e.preventDefault();$(`[data-rv=${e.key===' '?'w':'a'}]`).click();return}if((e.key==='Enter'||e.key===' ')&&e.target.dataset?.w){e.preventDefault();e.target.click()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sh)close();if(!sh&&two&&U.tab==='mushaf'&&/^Arrow(Left|Right)$/.test(e.key)&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){e.preventDefault();flip(e.key==='ArrowLeft'?1:-1);return}if(!sh&&U.tab==='mushaf'&&U.mode==='test'&&!/INPUT|TEXTAREA|BUTTON/.test(e.target.tagName)&&(e.key===' '||e.key==='Enter')){e.preventDefault();$(`[data-rv=${e.key===' '?'w':'a'}]`).click();return}if((e.key==='Enter'||e.key===' ')&&e.target.dataset?.w){e.preventDefault();e.target.click()}});
 document.addEventListener('change',async e=>{if(e.target.id!=='bf'||!e.target.files[0])return;try{const L=JSON.parse(await e.target.files[0].text());if(!Array.isArray(L))throw 0;const G=L.filter(x=>x&&typeof x.id==='string'&&/^(err|mk|free|log|st|sh)$/.test(x.k));Store.merge(G);Store.up();toast('استُرجع السجل: '+ar(G.length))}catch(x){toast('الملف غير صالح')}});
-let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>S&&U.tab==='mushaf'&&(two!==wantTwo()?draw():(measure(),fit(),margins())),120)});
-Store.load();turn(U.n).then(()=>document.fonts.ready).then(()=>S&&U.tab==='mushaf'&&margins());Store.cloud();
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>S&&U.tab==='mushaf'&&(two!==book()||tight!==(two&&innerWidth<900)?draw():(measure(),fit(),margins())),120)});
+Store.load();turn(U.n,null,U.bk).then(()=>document.fonts.ready).then(()=>S&&U.tab==='mushaf'&&margins());Store.cloud();
 }
