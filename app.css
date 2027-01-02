@@ -74,8 +74,9 @@ nav button[aria-selected=true]{border-color:#e2d48c;color:#fff;font-weight:600}
 .nt q{quotes:none;display:block}.nt small{font:calc(13px*var(--zn)) Plex;color:var(--pr)}
 .leaf>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
 .leaf path{fill:none;stroke:var(--pp);stroke-width:1.1;opacity:.42}.leaf path.on{stroke:var(--act);stroke-width:2.2;opacity:1}
-#pick{font:700 28px Khat;background:transparent;border:0;color:inherit;padding:0}#pick option{color:#14231d}
-@media(max-width:620px){.bar{margin-inline:-14px;padding-inline:14px}.tools{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.tools>*{flex:none}.leaf{--m:calc(80px*var(--z))}.pg{padding:10px;background-size:10px 10px}.mg{margin-inline:3px}.leaf path:not(.on){display:none}.nt{font-size:calc(14px*var(--zn));line-height:1.25}.nt b{font-size:calc(15px*var(--zn));line-height:1.5}.top,.no{font-size:calc(13px*var(--zn))}.wrap{padding-inline:14px}h1{font-size:26px}}
+#pick{min-height:46px;padding:4px 18px;border-radius:10px;background:#f4f0d8;color:#173a30;font-weight:600;white-space:nowrap}#pick::after{content:"";display:inline-block;width:8px;height:8px;margin-inline-start:10px;border:solid;border-width:0 2px 2px 0;transform:translateY(-3px) rotate(45deg)}
+.sur.pk{margin:8px 0 18px}.sur.pk button{min-height:46px;border-style:solid;color:var(--ink);font-size:17px}.sur.pk .on{border:2px solid var(--gold);font-weight:600}
+@media(max-width:620px){#pick{order:1;width:100%}nav{order:2}.bar{margin-inline:-14px;padding-inline:14px}.tools{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.tools>*{flex:none}.leaf{--m:calc(80px*var(--z))}.pg{padding:10px;background-size:10px 10px}.mg{margin-inline:3px}.leaf path:not(.on){display:none}.nt{font-size:calc(14px*var(--zn));line-height:1.25}.nt b{font-size:calc(15px*var(--zn));line-height:1.5}.top,.no{font-size:calc(13px*var(--zn))}.wrap{padding-inline:14px}h1{font-size:26px}}
 /* بطاقات */
 .card{background:var(--sf);border-radius:14px;padding:18px;margin:16px 0}
 .card h2{font-size:25px}.card h3{font-size:20px;margin:14px 0 6px}.mu{color:var(--mu);font-size:15px}
